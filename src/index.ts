@@ -8,6 +8,7 @@ import { analyzeVoiceNoteHandler } from './functions/analyzeVoiceNote.js';
 import { iapWebhookHandler } from './functions/iapWebhook.js';
 import { liveWarRoomHandler } from './functions/liveWarRoom.js';
 import { coachPayoutsHandler, markPayoutSettledHandler } from './functions/coachPayouts.js';
+import { serveQaHandler } from './functions/serveQaFromGcs.js';
 
 // =============================================================================
 // CORS MIDDLEWARE CONFIGURATION
@@ -135,6 +136,10 @@ export const markPayoutSettled = onRequest(FUNCTION_OPTS, (req, res) =>
 
 export const cluetriApi = onRequest(FUNCTION_OPTS, (req, res) =>
   withCors(cluetriApiHandler)(req as unknown as Request, res as unknown as Response)
+);
+
+export const serveQa = onRequest(FUNCTION_OPTS, (req, res) =>
+  serveQaHandler(req as unknown as Request, res as unknown as Response)
 );
 
 // Export raw handlers for programmatic use / unit tests
