@@ -9,6 +9,11 @@ import { iapWebhookHandler } from './functions/iapWebhook.js';
 import { liveWarRoomHandler } from './functions/liveWarRoom.js';
 import { coachPayoutsHandler, markPayoutSettledHandler } from './functions/coachPayouts.js';
 import { serveQaHandler } from './functions/serveQaFromGcs.js';
+import {
+  createRazorpayOrderHandler,
+  verifyRazorpayPaymentHandler,
+  razorpayWebhookHandler,
+} from './functions/razorpayPayments.js';
 
 // =============================================================================
 // CORS MIDDLEWARE CONFIGURATION
@@ -60,6 +65,9 @@ export async function cluetriApiHandler(req: Request, res: Response): Promise<vo
       timestamp: new Date().toISOString(),
       endpoints: [
         'POST /iapWebhook',
+        'POST /createRazorpayOrder',
+        'POST /verifyRazorpayPayment',
+        'POST /razorpayWebhook',
         'POST /requestCoachPayout',
         'POST /markPayoutSettled',
         'POST /analyzeSituation',
@@ -72,6 +80,18 @@ export async function cluetriApiHandler(req: Request, res: Response): Promise<vo
 
   if (cleanPath === '/iapWebhook') {
     return iapWebhookHandler(req, res);
+  }
+
+  if (cleanPath === '/createRazorpayOrder') {
+    return createRazorpayOrderHandler(req, res);
+  }
+
+  if (cleanPath === '/verifyRazorpayPayment') {
+    return verifyRazorpayPaymentHandler(req, res);
+  }
+
+  if (cleanPath === '/razorpayWebhook') {
+    return razorpayWebhookHandler(req, res);
   }
 
   if (cleanPath === '/requestCoachPayout') {
@@ -122,6 +142,18 @@ export const iapWebhook = onRequest(FUNCTION_OPTS, (req, res) =>
   withCors(iapWebhookHandler)(req as unknown as Request, res as unknown as Response)
 );
 
+export const createRazorpayOrder = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(createRazorpayOrderHandler)(req as unknown as Request, res as unknown as Response)
+);
+
+export const verifyRazorpayPayment = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(verifyRazorpayPaymentHandler)(req as unknown as Request, res as unknown as Response)
+);
+
+export const razorpayWebhook = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(razorpayWebhookHandler)(req as unknown as Request, res as unknown as Response)
+);
+
 export const warRoomAction = onRequest(FUNCTION_OPTS, (req, res) =>
   withCors(liveWarRoomHandler)(req as unknown as Request, res as unknown as Response)
 );
@@ -147,6 +179,9 @@ export {
   analyzeSituationHandler,
   analyzeVoiceNoteHandler,
   iapWebhookHandler,
+  createRazorpayOrderHandler,
+  verifyRazorpayPaymentHandler,
+  razorpayWebhookHandler,
   liveWarRoomHandler,
   coachPayoutsHandler,
   markPayoutSettledHandler,
