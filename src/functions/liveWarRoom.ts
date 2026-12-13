@@ -99,6 +99,27 @@ const WarRoomActionSchema = z.discriminatedUnion('action', [
     action: z.literal('end_session'),
     sessionId: z.string().min(1, 'sessionId is required'),
   }),
+
+  // 9. CANCEL SESSION (User closed while ringing)
+  z.object({
+    action: z.literal('cancel_session'),
+    sessionId: z.string().min(1, 'sessionId is required'),
+  }),
+
+  // 10. SEND MESSAGE (Backend-authored chat message in live_sessions/{sessionId}/messages)
+  z.object({
+    action: z.literal('send_message'),
+    sessionId: z.string().min(1, 'sessionId is required'),
+    senderId: z.string().min(1, 'senderId is required'),
+    senderName: z.string().default('User'),
+    senderRole: z.enum(['user', 'coach']),
+    text: z.string().min(1).max(4000),
+  }),
+
+  // 11. GET RINGING SESSIONS (List currently ringing calls for coaches)
+  z.object({
+    action: z.literal('get_ringing_sessions'),
+  }),
 ]);
 
 export async function liveWarRoomHandler(req: Request, res: Response): Promise<void> {
@@ -820,6 +841,98 @@ export async function liveWarRoomHandler(req: Request, res: Response): Promise<v
         sessionId,
         status: 'COMPLETED',
         durationSeconds: session.durationSeconds || 0,
+      });
+      return;
+    }
+
+    // =========================================================================
+    // ACTION 9: CANCEL SESSION
+    // =========================================================================
+    if (payload.action === 'cancel_session') {
+      const { sessionId } = payload;
+      const sessionRef = db.collection(COLLECTIONS.LIVE_SESSIONS).doc(sessionId);
+      const doc = await sessionRef.get();
+      if (!doc.exists) {
+        res.status(404).json({ error: 'Session not found' });
+        return;
+      }
+
+      const now = new Date();
+      await sessionRef.update({
+        status: 'CANCELLED',
+        endedAt: now,
+        updatedAt: now,
+      });
+
+      await db.collection(COLLECTIONS.WAR_ROOM_SESSIONS).doc(sessionId).set(
+        {
+          status: 'cancelled',
+          endedAt: now,
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+
+      res.status(200).json({
+        success: true,
+        action: 'cancel_session',
+        sessionId,
+      });
+      return;
+    }
+
+    // =========================================================================
+    // ACTION 10: SEND MESSAGE
+    // =========================================================================
+    if (payload.action === 'send_message') {
+      const { sessionId, senderId, senderName, senderRole, text } = payload;
+      const sessionRef = db.collection(COLLECTIONS.LIVE_SESSIONS).doc(sessionId);
+      const doc = await sessionRef.get();
+      if (!doc.exists) {
+        res.status(404).json({ error: 'Session not found' });
+        return;
+      }
+
+      const cleanText = text.trim().slice(0, 4000);
+      const msgRef = await sessionRef.collection('messages').add({
+        senderId,
+        senderName: senderName || (senderRole === 'coach' ? 'Coach' : 'User'),
+        senderRole,
+        text: cleanText,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+
+      await sessionRef.update({
+        updatedAt: new Date(),
+      });
+
+      res.status(200).json({
+        success: true,
+        action: 'send_message',
+        sessionId,
+        messageId: msgRef.id,
+      });
+      return;
+    }
+
+    // =========================================================================
+    // ACTION 11: GET RINGING SESSIONS
+    // =========================================================================
+    if (payload.action === 'get_ringing_sessions') {
+      const snap = await db
+        .collection(COLLECTIONS.LIVE_SESSIONS)
+        .where('status', 'in', ['RINGING', 'ringing'])
+        .get();
+
+      const sessions = snap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }));
+
+      res.status(200).json({
+        success: true,
+        action: 'get_ringing_sessions',
+        sessions,
       });
       return;
     }

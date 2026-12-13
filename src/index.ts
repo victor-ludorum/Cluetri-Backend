@@ -14,6 +14,9 @@ import {
   verifyRazorpayPaymentHandler,
   razorpayWebhookHandler,
 } from './functions/razorpayPayments.js';
+import { userDbActionsHandler } from './functions/userDbActions.js';
+import { coachDbActionsHandler } from './functions/coachDbActions.js';
+import { adminDbActionsHandler } from './functions/adminDbActions.js';
 
 // =============================================================================
 // CORS MIDDLEWARE CONFIGURATION
@@ -73,6 +76,9 @@ export async function cluetriApiHandler(req: Request, res: Response): Promise<vo
         'POST /analyzeSituation',
         'POST /analyzeVoiceNote',
         'POST /warRoomAction',
+        'POST /userDbAction',
+        'POST /coachDbAction',
+        'POST /adminDbAction',
       ],
     });
     return;
@@ -112,6 +118,18 @@ export async function cluetriApiHandler(req: Request, res: Response): Promise<vo
 
   if (cleanPath === '/warRoomAction') {
     return liveWarRoomHandler(req, res);
+  }
+
+  if (cleanPath === '/userDbAction') {
+    return userDbActionsHandler(req, res);
+  }
+
+  if (cleanPath === '/coachDbAction') {
+    return coachDbActionsHandler(req, res);
+  }
+
+  if (cleanPath === '/adminDbAction') {
+    return adminDbActionsHandler(req, res);
   }
 
   res.status(404).json({
@@ -158,6 +176,18 @@ export const warRoomAction = onRequest(FUNCTION_OPTS, (req, res) =>
   withCors(liveWarRoomHandler)(req as unknown as Request, res as unknown as Response)
 );
 
+export const userDbAction = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(userDbActionsHandler)(req as unknown as Request, res as unknown as Response)
+);
+
+export const coachDbAction = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(coachDbActionsHandler)(req as unknown as Request, res as unknown as Response)
+);
+
+export const adminDbAction = onRequest(FUNCTION_OPTS, (req, res) =>
+  withCors(adminDbActionsHandler)(req as unknown as Request, res as unknown as Response)
+);
+
 export const requestCoachPayout = onRequest(FUNCTION_OPTS, (req, res) =>
   withCors(coachPayoutsHandler)(req as unknown as Request, res as unknown as Response)
 );
@@ -183,6 +213,9 @@ export {
   verifyRazorpayPaymentHandler,
   razorpayWebhookHandler,
   liveWarRoomHandler,
+  userDbActionsHandler,
+  coachDbActionsHandler,
+  adminDbActionsHandler,
   coachPayoutsHandler,
   markPayoutSettledHandler,
 };
